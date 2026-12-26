@@ -25,7 +25,7 @@ encoded as separate vectors, missing interaction effects. A cross-encoder takes
 query+document **together**, producing much sharper relevance. Because it is
 expensive, it runs only on the top-N candidates, not the full corpus. Classic
 two-stage retrieval: cheap/wide retrieve → expensive/sharp re-rank. Precision
-improves, context to the LLM gets cleaner, faithfulness benefits indirectly.
+improves, context to the LLM gets cleaner, faithfulness may benefit indirectly.
 
 ## 4. LangGraph, not a linear chain
 
@@ -86,4 +86,4 @@ swap to semantic.
 - BM25 is in-memory; in production it should move to Postgres FTS or OpenSearch.
 - Currently title + abstract only; full-text PDF ingestion is a future addition.
 - Self-check uses a single LLM-as-judge; ideally a separate, stronger judge model.
-- The golden set is small; expanding it would improve statistical confidence.
+- The golden set (60 questions) is synthetic, written from abstracts; real user questions would test it better.

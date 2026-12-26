@@ -70,22 +70,32 @@ flowchart TD
 ```
 
 ## Evaluation
-RAGAS scores (baseline = vector-only, hybrid = vector + BM25 + rerank).
-**Numbers are reproduced by `python -m src.eval.ragas_eval --mode both`**, which
-writes results to [`benchmarks/baseline_vs_hybrid.md`](benchmarks/baseline_vs_hybrid.md).
+60 questions over 60 randomly sampled papers, each answered with vector search only
+(baseline) and with vector + BM25 + re-ranking (hybrid). Scores are RAGAS means; the
+interval is a paired bootstrap over questions.
 
-| Setup | faithfulness | context_precision | context_recall | answer_relevancy |
-|---|---|---|---|---|
-| Baseline (vector-only) | 0.8981 | 0.6001 | 0.8333 | 0.8653 |
-| Hybrid + re-rank (this) | **0.9673** | **0.7618** | **0.8583** | **0.9351** |
+| Metric | Baseline | Hybrid + re-rank | Difference (95% CI) |
+|---|---|---|---|
+| context_precision | 0.624 | **0.763** | +0.140 (+0.066 to +0.212) |
+| context_recall | 0.813 | **0.906** | +0.093 (+0.014 to +0.175) |
+| faithfulness | 0.697 | 0.779 | +0.083 (-0.003 to +0.170) |
+| answer_relevancy | 0.721 | 0.790 | +0.070 (-0.014 to +0.155) |
+| latency per question | 4.98 s | 5.80 s | +0.82 s |
 
-Corpus: 300 papers · 934 chunks (recent arXiv cs.AI/cs.LG/cs.CL) · golden set: 12 questions
-(calibrated to the corpus) · LLM (generation + judge): `gpt-4o-mini` · latency: 4.92 → 6.50 s per question.
-Twelve questions are too few for a firm conclusion; read the differences as a direction.
-The live demo uses a rebuilt corpus (310 papers, 974 chunks), so its scores can differ.
+Hybrid retrieval improves the context the model sees: precision and recall both rise, and
+their intervals exclude zero. For faithfulness and answer relevancy the intervals include
+zero, so a gain there is not shown.
 
-The largest gain is in `context_precision` (**+27%**), which is the expected impact of
-cross-encoder re-ranking. Full analysis: [`benchmarks/baseline_vs_hybrid.md`](benchmarks/baseline_vs_hybrid.md).
+A second check needs no LLM: the source paper is in the top 5 chunks for 95.0% of questions
+with vector search and 98.3% with hybrid (+3.3 points, -3.3 to +10.0), so that difference is
+not conclusive.
+
+**Limits:** the questions are synthetic, written from titles and abstracts. `gpt-4o-mini` both
+writes and judges the answers. This is one run on one corpus (310 papers, 974 chunks).
+
+Reports: [RAGAS](benchmarks/baseline_vs_hybrid.md) · [retrieval](benchmarks/retrieval.md) ·
+per-question scores in [`benchmarks/`](benchmarks). Reproduce with
+`python -m src.eval.ragas_eval --mode both` and `python -m src.eval.retrieval_eval`.
 
 ## Stack
 Python 3.11 · LangGraph · LangChain · pgvector (Postgres) · sentence-transformers
@@ -140,9 +150,9 @@ make serve                    # http://localhost:8000  (UI: /, API docs: /docs)
   `docker exec -it rag_pgvector psql -U rag -d ragdb -c "CREATE EXTENSION IF NOT EXISTS vector;"`.
 - **Ollama 404 / connection refused:** verify `OLLAMA_BASE_URL`; check
   `ollama list` to confirm the model is pulled.
-- **RAGAS evaluate throws an exception:** `raise_exceptions=True` is intentional —
-  one failed row stops the eval rather than silently averaging over NaNs. Remove
-  the failing row from the golden set or harden the prompt.
+- **RAGAS warns about NaN rows:** a failed judge call does not stop the run
+  (`raise_exceptions=False`). The row is left out of the mean and the log says how
+  many rows were valid.
 - **Slow HuggingFace model downloads:** the first run pulls bge-small (~130 MB)
   and the cross-encoder (~80 MB). Use `HF_HOME` to redirect the cache.
 
