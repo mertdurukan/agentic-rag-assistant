@@ -120,8 +120,8 @@ ollama pull llama3.1
 make ingest                   # python -m scripts.ingest
 # Expected output: "Total N chunks." + "Vectors written: N/N"
 
-# 4) Smoke query — single-line sanity test
-python -c "from src.assistant import Assistant; a = Assistant(); r = a.ask('What are the trade-offs of MoE?'); print(r.answer); print('SOURCES:', r.sources)"
+# 4) Smoke query — single-line sanity test (a refusal is correct if the ingested papers do not cover the question)
+python -c "from src.assistant import Assistant; a = Assistant(); r = a.ask('How does LoRA reduce the number of trainable parameters?'); print(r.answer); print('SOURCES:', r.sources)"
 
 # 5) Evaluate (produces real RAGAS numbers, writes benchmarks/baseline_vs_hybrid.md)
 make eval                     # python -m src.eval.ragas_eval --mode both

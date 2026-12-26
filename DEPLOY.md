@@ -44,7 +44,7 @@ git push hf main
 ```bash
 curl https://mertdurukan-agentic-rag-assistant.hf.space/health
 curl -X POST -H 'content-type: application/json' \
-  -d '{"question":"What are the trade-offs of MoE?"}' \
+  -d '{"question":"How does LoRA reduce the number of trainable parameters?"}' \
   https://mertdurukan-agentic-rag-assistant.hf.space/ask
 ```
 
