@@ -11,7 +11,6 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
-from src.assistant import DEFAULT_CHUNKS_PATH
 from src.eval.eval_dataset import EVAL_SET
 from src.eval.stats import paired_diff_ci
 from src.ingestion.persist import load_chunks
@@ -28,6 +27,9 @@ def reciprocal_rank(paper_id: str, retrieved: list[str]) -> float:
 
 
 def main() -> None:
+    # Needs langgraph, which CI does not install.
+    from src.assistant import DEFAULT_CHUNKS_PATH
+
     retriever = Retriever(VectorStore(), BM25Index(load_chunks(DEFAULT_CHUNKS_PATH)))
     rows = []
     for item in EVAL_SET:

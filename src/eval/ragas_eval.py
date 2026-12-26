@@ -23,13 +23,16 @@ import logging
 from dataclasses import dataclass
 from pathlib import Path
 from time import perf_counter
+from typing import TYPE_CHECKING
 
-from src.assistant import Assistant
 from src.config import get_settings
 from src.eval.eval_dataset import EVAL_SET
 from src.eval.stats import paired_diff_ci
 from src.llm.provider import build_chat_model, get_embeddings
 from src.retrieval.pipeline import RetrievalMode
+
+if TYPE_CHECKING:
+    from src.assistant import Assistant
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -230,6 +233,8 @@ def write_report(
 
 
 def main() -> None:
+    from src.assistant import Assistant  # needs langgraph, which CI does not install
+
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--mode",
