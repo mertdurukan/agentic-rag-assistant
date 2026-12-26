@@ -5,7 +5,9 @@ What it does:
   (vector + BM25 + rerank) modes.
 - Computes RAGAS metrics for each answer: faithfulness, context precision,
   context recall, answer (response) relevancy.
-- Writes the real comparison table to benchmarks/baseline_vs_hybrid.md.
+- Writes the real comparison table, with paired 95% intervals, to
+  benchmarks/baseline_vs_hybrid.md and every score to
+  benchmarks/ragas_per_question.csv.
 
 The "hybrid + rerank is X better than pure vector" claim is grounded in the
 numbers produced here — the code does not fabricate them.
@@ -16,6 +18,7 @@ Requirements: ingestion must be done + LLM provider must be reachable.
 from __future__ import annotations
 
 import argparse
+import csv
 import logging
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,6 +27,7 @@ from time import perf_counter
 from src.assistant import Assistant
 from src.config import get_settings
 from src.eval.eval_dataset import EVAL_SET
+from src.eval.stats import paired_diff_ci
 from src.llm.provider import build_chat_model, get_embeddings
 from src.retrieval.pipeline import RetrievalMode
 
@@ -69,6 +73,7 @@ class ModeResult:
     latency are also reported to avoid producing false confidence."""
 
     means: dict[str, float]
+    scores: dict[str, list[float]]  # per question, in EVAL_SET order
     n_total: int
     avg_latency_s: float
 
@@ -120,7 +125,7 @@ def _run_mode(assistant: Assistant, mode: RetrievalMode) -> ModeResult:
     # 4 workers + 600s timeout: still parallel, but within the provider's
     # rate limit.
     run_config = RunConfig(timeout=600, max_workers=4, max_retries=15, max_wait=120)
-    # raise_exceptions=False: in a 12-question eval, a single transient network
+    # raise_exceptions=False: a single transient network
     # error (e.g. openai.APIConnectionError) was dropping the whole run. To
     # avoid silently inflating scores with NaN, we explicitly report NaN counts
     # below.
@@ -149,7 +154,12 @@ def _run_mode(assistant: Assistant, mode: RetrievalMode) -> ModeResult:
             )
         means[col] = round(float(numeric[col].mean()), 4)
     avg_latency = sum(latencies) / len(latencies) if latencies else 0.0
-    return ModeResult(means=means, n_total=len(rows), avg_latency_s=avg_latency)
+    return ModeResult(
+        means=means,
+        scores={c: numeric[c].tolist() for c in numeric.columns},
+        n_total=len(rows),
+        avg_latency_s=avg_latency,
+    )
 
 
 def write_report(
@@ -176,6 +186,22 @@ def write_report(
         )
         + " |"
     )
+    diffs = [
+        "| Metric | pairs | Hybrid - baseline | 95% CI |",
+        "|---|---|---|---|",
+    ]
+    for c in cols:
+        mean, low, high, n = paired_diff_ci(baseline.scores[c], hybrid.scores[c])
+        diffs.append(f"| {c} | {n} | {mean:+.4f} | {low:+.4f} to {high:+.4f} |")
+    with (path.parent / "ragas_per_question.csv").open("w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(
+            ["paper_id", "style", *(f"{m}_{c}" for c in cols for m in ("baseline", "hybrid"))]
+        )
+        for i, item in enumerate(EVAL_SET):
+            scores = [m.scores[c][i] for c in cols for m in (baseline, hybrid)]
+            writer.writerow([item.paper_id, item.style, *scores])
+
     body = "\n".join(
         [
             "# Baseline vs Hybrid+Re-rank — RAGAS",
@@ -192,11 +218,9 @@ def write_report(
             f"- Baseline: **{baseline.avg_latency_s:.2f} s/question**",
             f"- Hybrid + re-rank: **{hybrid.avg_latency_s:.2f} s/question**",
             "",
-            "## Analysis",
+            "## Paired difference",
             "",
-            "Write a sentence below: how much hybrid moved each metric versus the",
-            "baseline, and the reason for any unexpected result. Be honest — the",
-            "value of this repo lies in this analysis being truthful.",
+            *diffs,
             "",
             "> Auto-generated: `python -m src.eval.ragas_eval`",
         ]
