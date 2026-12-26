@@ -13,8 +13,12 @@ import json
 import logging
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from src.config import Settings, get_settings
+
+if TYPE_CHECKING:
+    import arxiv
 
 logger = logging.getLogger(__name__)
 
@@ -45,12 +49,19 @@ def fetch_papers(settings: Settings | None = None) -> list[Paper]:
     settings = settings or get_settings()
     query = " OR ".join(f"cat:{c}" for c in settings.arxiv_category_list)
     logger.info("arXiv query: %s (max=%d)", query, settings.arxiv_max_results)
-
-    search = arxiv.Search(
-        query=query,
-        max_results=settings.arxiv_max_results,
-        sort_by=arxiv.SortCriterion.SubmittedDate,
+    return run_search(
+        arxiv.Search(
+            query=query,
+            max_results=settings.arxiv_max_results,
+            sort_by=arxiv.SortCriterion.SubmittedDate,
+        )
     )
+
+
+def run_search(search: arxiv.Search) -> list[Paper]:
+    """Run an arXiv search and keep the fields we need."""
+    import arxiv
+
     client = arxiv.Client(page_size=100, delay_seconds=3, num_retries=3)
 
     papers: list[Paper] = []

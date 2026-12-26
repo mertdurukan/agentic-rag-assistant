@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     reranker_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 
     # --- Vector DB ---
+    # "memory" needs no database: vectors are loaded from vector_index_path.
+    vector_backend: Literal["pgvector", "memory"] = "pgvector"
+    vector_index_path: str = "data/vector_index.json"
     database_url: str = "postgresql+psycopg://rag:rag@localhost:5432/ragdb"
 
     # --- Retrieval ---

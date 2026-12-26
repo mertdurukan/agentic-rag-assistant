@@ -81,6 +81,9 @@ writes results to [`benchmarks/baseline_vs_hybrid.md`](benchmarks/baseline_vs_hy
 
 Corpus: 300 papers · 934 chunks (recent arXiv cs.AI/cs.LG/cs.CL) · golden set: 12 questions
 (calibrated to the corpus) · LLM (generation + judge): `gpt-4o-mini` · latency: 4.92 → 6.50 s per question.
+Twelve questions are too few for a firm conclusion; read the differences as a direction.
+The live demo uses a rebuilt corpus (310 papers, 974 chunks), so its scores can differ.
+
 The largest gain is in `context_precision` (**+27%**), which is the expected impact of
 cross-encoder re-ranking. Full analysis: [`benchmarks/baseline_vs_hybrid.md`](benchmarks/baseline_vs_hybrid.md).
 

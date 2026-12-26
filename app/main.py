@@ -28,20 +28,15 @@ app = FastAPI(title="Agentic RAG Assistant", version="1.0.0")
 
 @app.exception_handler(Exception)
 async def _unhandled_exception(request: Request, exc: Exception) -> JSONResponse:
-    """When a backing service (Postgres/Ollama/HF) is unreachable, return a
-    short, meaningful 503 to the user instead of a raw stacktrace. Keep the
-    full exception on the log side.
+    """Return a short 503 when a backing service is unreachable. The exception
+    can name hosts and accounts, so it goes to the log only.
     """
     logger.exception("Unhandled error on %s", request.url.path)
     return JSONResponse(
         status_code=503,
         content={
             "error": "service_unavailable",
-            "detail": (
-                f"{type(exc).__name__}: {exc}. "
-                "Verify that Postgres (docker compose up -d) and your LLM "
-                "provider (Ollama / OPENAI_API_KEY / ANTHROPIC_API_KEY) are up."
-            ),
+            "detail": "A backing service is unavailable. See the server log.",
         },
     )
 
