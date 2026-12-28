@@ -6,8 +6,8 @@ install:
 db:                ## Postgres+pgvector'ı ayağa kaldır
 	docker compose up -d
 
-ingest:            ## arXiv'den çek, chunk'la, indeksle
-	python -m scripts.ingest
+ingest:            ## Depodaki benchmark corpus'unu indeksle
+	python -m scripts.index_chunks
 
 eval:              ## RAGAS baseline vs hybrid karşılaştırması
 	python -m src.eval.ragas_eval --mode both

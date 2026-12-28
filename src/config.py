@@ -11,6 +11,8 @@ from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+BENCHMARK_CHUNKS_PATH = "data/chunks.jsonl"
+
 
 class Settings(BaseSettings):
     # env_ignore_empty: .env'de boş bırakılan anahtar ("KEY=") "ayarlanmamış"
@@ -57,6 +59,10 @@ class Settings(BaseSettings):
     chunk_size: int = 900
     chunk_overlap: int = 150
 
+    # --- Corpus ---
+    # The committed default is the benchmark corpus; a fresh ingest needs its own path.
+    chunks_path: str = BENCHMARK_CHUNKS_PATH
+
     # --- arXiv ---
     arxiv_categories: str = "cs.AI,cs.LG,cs.CL"
     arxiv_max_results: int = 600
@@ -69,6 +75,9 @@ class Settings(BaseSettings):
     # --- Agent ---
     self_check_enabled: bool = True
     max_regen_attempts: int = 1
+
+    # --- Public endpoint ---
+    ask_limit_per_minute: int = 20
 
     @property
     def arxiv_category_list(self) -> list[str]:

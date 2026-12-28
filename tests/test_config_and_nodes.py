@@ -3,8 +3,16 @@ from __future__ import annotations
 
 import pytest
 from langchain_core.documents import Document
+from langchain_core.language_models import FakeListChatModel
 
-from src.agent.nodes import _format_context, _parse_json, make_router
+from src.agent.nodes import (
+    MAX_SUB_QUERIES,
+    _format_context,
+    _parse_json,
+    make_analyze_query,
+    make_router,
+    make_self_check,
+)
 from src.config import Settings
 
 
@@ -72,3 +80,28 @@ def test_retriever_rejects_invalid_mode():
     r.bm25_index = None
     with pytest.raises(ValueError, match="Unknown retrieval mode"):
         r.retrieve("q", mode="hyrbid")  # type: ignore[arg-type]
+
+
+# --------------------------------------------------------------------------- #
+# Self-check: only an explicit true passes
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize(
+    ("output", "faithful"),
+    [
+        ('{"faithful": true, "reason": "ok"}', True),
+        ('{"faithful": "true"}', True),
+        ('{"faithful": false}', False),
+        ('{"faithful": "false"}', False),
+        ('{"reason": "no verdict"}', False),
+        ("not json", False),
+    ],
+)
+def test_self_check_passes_only_an_explicit_true(output, faithful):
+    check = make_self_check(FakeListChatModel(responses=[output]), Settings())
+    assert check({"context": "c", "answer": "a"})["faithful"] is faithful
+
+
+def test_sub_queries_are_capped():
+    subs = ", ".join(f'"q{i}"' for i in range(30))
+    llm = FakeListChatModel(responses=[f'{{"sub_queries": [{subs}]}}'])
+    assert len(make_analyze_query(llm)({"question": "q"})["sub_queries"]) == MAX_SUB_QUERIES

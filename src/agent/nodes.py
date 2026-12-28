@@ -24,6 +24,9 @@ from src.retrieval.pipeline import RetrievalMode, Retriever
 
 logger = logging.getLogger(__name__)
 
+# Each sub-query is one more retrieval and re-rank; the model must not set the cost.
+MAX_SUB_QUERIES = 4
+
 
 class AgentState(TypedDict, total=False):
     """State carried through the graph."""
@@ -83,7 +86,7 @@ def make_analyze_query(llm: BaseChatModel) -> Callable[[AgentState], dict]:
         raw = _invoke_text(llm, QUERY_ANALYSIS_PROMPT.format(question=question))
         parsed = _parse_json(raw)
         subs = parsed.get("sub_queries") or [question]
-        subs = [s for s in subs if isinstance(s, str) and s.strip()] or [question]
+        subs = [s for s in subs if isinstance(s, str) and s.strip()][:MAX_SUB_QUERIES] or [question]
         logger.info("Sub-queries: %s", subs)
         return {"sub_queries": subs}
 
@@ -124,9 +127,15 @@ def make_self_check(
             context=state.get("context", ""), answer=state.get("answer", "")
         )
         parsed = _parse_json(_invoke_text(llm, prompt))
-        faithful = bool(parsed.get("faithful", True))
+        # Only an explicit true passes; local models may write it as a string.
+        verdict = str(parsed.get("faithful")).lower()
+        if verdict not in ("true", "false"):
+            return {
+                "faithful": False,
+                "self_check_reason": "self-check output could not be read",
+            }
         return {
-            "faithful": faithful,
+            "faithful": verdict == "true",
             "self_check_reason": parsed.get("reason", ""),
         }
 

@@ -126,9 +126,9 @@ make db                       # docker compose up -d
 ollama serve                  # in a separate terminal
 ollama pull llama3.1
 
-# 3) Smoke ingest (small corpus, fast) — ARXIV_MAX_RESULTS=30 by default in .env
-make ingest                   # python -m scripts.ingest
-# Expected output: "Total N chunks." + "Vectors written: N/N"
+# 3) Index the benchmark corpus that ships with the repo
+make ingest                   # python -m scripts.index_chunks
+# Expected output: "Vectors written: N/N"
 
 # 4) Smoke query — single-line sanity test (a refusal is correct if the ingested papers do not cover the question)
 python -c "from src.assistant import Assistant; a = Assistant(); r = a.ask('How does LoRA reduce the number of trainable parameters?'); print(r.answer); print('SOURCES:', r.sources)"
@@ -136,7 +136,9 @@ python -c "from src.assistant import Assistant; a = Assistant(); r = a.ask('How 
 # 5) Evaluate (produces real RAGAS numbers, writes benchmarks/baseline_vs_hybrid.md)
 make eval                     # python -m src.eval.ragas_eval --mode both
 
-# 6) (Optional) for the full corpus, set ARXIV_MAX_RESULTS=300+ and re-run steps 3-5
+# 6) (Optional) your own corpus: set CHUNKS_PATH=data/arxiv_chunks.jsonl and ARXIV_MAX_RESULTS in .env,
+#    start from an empty database, then:
+python -m scripts.ingest      # latest arXiv papers; never overwrites the benchmark corpus
 
 # 7) API + UI
 make serve                    # http://localhost:8000  (UI: /, API docs: /docs)

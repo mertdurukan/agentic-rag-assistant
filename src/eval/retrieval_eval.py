@@ -28,9 +28,9 @@ def reciprocal_rank(paper_id: str, retrieved: list[str]) -> float:
 
 def main() -> None:
     # Needs langgraph, which CI does not install.
-    from src.assistant import DEFAULT_CHUNKS_PATH
+    from src.config import BENCHMARK_CHUNKS_PATH
 
-    retriever = Retriever(VectorStore(), BM25Index(load_chunks(DEFAULT_CHUNKS_PATH)))
+    retriever = Retriever(VectorStore(), BM25Index(load_chunks(BENCHMARK_CHUNKS_PATH)))
     rows = []
     for item in EVAL_SET:
         row = {"paper_id": item.paper_id, "style": item.style}

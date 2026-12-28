@@ -19,8 +19,6 @@ from src.retrieval.vector_store import VectorStore
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_CHUNKS_PATH = Path("data/chunks.jsonl")
-
 
 @dataclass
 class Answer:
@@ -39,7 +37,7 @@ class Answer:
 class Assistant:
     def __init__(
         self,
-        chunks_path: str | Path = DEFAULT_CHUNKS_PATH,
+        chunks_path: str | Path | None = None,
         settings: Settings | None = None,
     ) -> None:
         self.settings = settings or get_settings()
@@ -47,7 +45,7 @@ class Assistant:
 
         vector_store = VectorStore(self.settings)
         bm25_index = None
-        chunks_path = Path(chunks_path)
+        chunks_path = Path(chunks_path or self.settings.chunks_path)
         if chunks_path.exists():
             chunks = load_chunks(chunks_path)
             # The file may also be 0-byte / empty (if ingest aborted halfway).
@@ -91,7 +89,7 @@ class Assistant:
             answer=final.get("answer", ""),
             sources=list(seen.values()),
             contexts=[d.page_content for d in documents],
-            faithful=final.get("faithful", True),
+            faithful=final.get("faithful", False),
             self_check_reason=final.get("self_check_reason", ""),
             attempts=final.get("attempts", 0),
         )

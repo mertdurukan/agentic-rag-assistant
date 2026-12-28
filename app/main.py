@@ -14,16 +14,19 @@ import logging
 from functools import lru_cache
 
 import gradio as gr
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from src.assistant import Assistant
+from src.config import get_settings
+from src.ratelimit import MAX_QUESTION_CHARS, RateLimiter
 from src.retrieval.pipeline import RetrievalMode
 
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Agentic RAG Assistant", version="1.0.0")
+limiter = RateLimiter(get_settings().ask_limit_per_minute)  # shared by the API and the UI
 
 
 @app.exception_handler(Exception)
@@ -47,7 +50,7 @@ def get_assistant() -> Assistant:
 
 
 class AskRequest(BaseModel):
-    question: str
+    question: str = Field(min_length=1, max_length=MAX_QUESTION_CHARS)
     mode: RetrievalMode = "hybrid"
 
 
@@ -72,6 +75,8 @@ def health() -> dict[str, str]:
 
 @app.post("/ask", response_model=AskResponse)
 def ask(req: AskRequest) -> AskResponse:
+    if not limiter.allow():
+        raise HTTPException(status_code=429, detail="Too many questions. Try again in a minute.")
     result = get_assistant().ask(req.question, mode=req.mode)
     return AskResponse(
         answer=result.answer,
@@ -94,6 +99,13 @@ def _ui_ask(
     rather than a frozen button during the 5-60s pipeline run."""
     if not question.strip():
         yield "_Please enter a question._", ""
+        return
+    # Checked here too: Gradio's own API does not pass through the textbox.
+    if len(question) > MAX_QUESTION_CHARS:
+        yield f"_Please keep the question under {MAX_QUESTION_CHARS} characters._", ""
+        return
+    if not limiter.allow():
+        yield "_Too many questions. Try again in a minute._", ""
         return
 
     progress(0.05, desc="Initializing pipeline (cold start may take ~60s)...")
@@ -134,7 +146,9 @@ def build_ui() -> gr.Blocks:
     with gr.Blocks(title="Agentic RAG Assistant") as ui:
         gr.Markdown("# Agentic RAG Assistant for arXiv AI Research")
         with gr.Row():
-            q = gr.Textbox(label="Question", lines=2, scale=4)
+            q = gr.Textbox(
+                label="Question", lines=2, scale=4, max_length=MAX_QUESTION_CHARS
+            )
             mode = gr.Radio(
                 ["hybrid", "baseline"], value="hybrid", label="Retrieval mode", scale=1
             )
